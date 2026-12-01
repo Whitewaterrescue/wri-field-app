@@ -293,9 +293,10 @@
   var FORMS = '/wri-recon/', ACKS_KEY = 'wri_hasp_acks', STATUSES = { ready: 1, queued: 1, needs_pin: 1, sent: 1, failed: 1 };
   var ACK = { hasp: null, id: '', frame: null, open: false, busy: false, timer: 0, closeTimer: 0, triedUpdate: false, err: '' };
   function haspIdOf(h) {
-    var id = String((h && h.objectId) || '');
-    if (!id && h && h.ackUrl) { var m = /[?&]id=(\d+)/.exec(h.ackUrl); if (m) id = m[1]; }
-    return /^\d{1,12}$/.test(id) ? id : '';
+    // P5 (HASP_STORE=agol): the id is the PROD GlobalID (lower case, no braces); older HASPs a v5 OBJECTID
+    var id = String((h && h.objectId) || '').trim().replace(/[{}]/g, '').toLowerCase();
+    if (!id && h && h.ackUrl) { var m = /[?&]id=([0-9A-Fa-f-]{1,40})/.exec(h.ackUrl); if (m) id = m[1].toLowerCase(); }
+    return /^\d{1,12}$/.test(id) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? id : '';
   }
   function checkinName() {
     try { var s = JSON.parse(localStorage.getItem('wri_checkin_state') || 'null'); return s && s.name ? String(s.name).trim() : ''; } catch (e) { return ''; }
@@ -440,7 +441,7 @@
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (e.origin !== location.origin || !ACK.frame || e.source !== ACK.frame.contentWindow) return;
-    if (!d || typeof d !== 'object' || d.type !== 'wri-hasp' || d.v !== 1 || !STATUSES[d.status] || String(d.haspId) !== ACK.id) return;
+    if (!d || typeof d !== 'object' || d.type !== 'wri-hasp' || d.v !== 1 || !STATUSES[d.status] || String(d.haspId).toLowerCase() !== ACK.id) return;
     clearTimeout(ACK.timer);
     document.getElementById('ackLoading').hidden = true;
     if (d.status === 'ready') { setBusy(false); return; }
